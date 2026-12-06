@@ -19,6 +19,7 @@ __pycache__/
 
 # Game files (Epic Games' property): never in this repository
 *.pkg
+*.ipa
 *.pak
 *.sig
 *.utoc

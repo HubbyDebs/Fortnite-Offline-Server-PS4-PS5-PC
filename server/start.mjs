@@ -322,22 +322,48 @@ function handleLiveMap(req, res) {
   return false;
 }
 
+function handleIosWebLogin(req, res) {
+  const route = req.url.split("?")[0];
+  if (req.method === "GET" && (route === "/mobile" || route === "/id/login" || route === "/login" || route === "/account/oneTimePassword" || route === "/account/personal")) {
+    res.writeHead(302, { Location: "/portal" });
+    res.end();
+    return true;
+  }
+  return false;
+}
+
 const existingRequestHandlers = server.listeners("request");
 server.removeAllListeners("request");
 server.on("request", (req, res) => {
   if (handleLiveMap(req, res)) return;
+  if (handleIosWebLogin(req, res)) return;
   for (const handler of existingRequestHandlers) handler(req, res);
 });
 
-// What the console asks for, without query strings or tokens.
+// What the console or iOS device asks for, without query strings or tokens.
 let userAgent;
+let iosUserAgent;
+const isIosRequest = (req) => /\b(IOS|iPhone|iPad|Darwin|CFNetwork)\b/i.test(req.headers["user-agent"] ?? "");
 server.prependListener("request", (req, res) => {
   const from = ipOf(req.socket);
   // Marks a console's request for the backend (its PS4-only hotfix settings); never taken from the request itself.
   delete req.headers["x-fos-ps4"];
   if (ps4s.has(from)) req.headers["x-fos-ps4"] = "1";
+  const ios = !ps4s.has(from) && isIosRequest(req);
   if (lan && !ps4s.has(from) && isPrivate(from) && req.method === "POST" && req.url.startsWith("/account/api/oauth/token")) {
-    res.on("finish", () => { if (res.statusCode === 200) note(`PC player connected from ${from}`); });
+    res.on("finish", () => { if (res.statusCode === 200) note(`${ios ? "iOS" : "PC"} player connected from ${from}`); });
+  }
+  // When the Battle Royale profile loads: an account in unlock_all gets everything (PS4, iOS, or LAN PC).
+  const profile = req.method === "POST" && /\/profile\/([0-9a-f]{32})\/client\/QueryProfile\?(?:.*&)?profileId=athena(?:&|$)/i.exec(req.url);
+  if (profile) res.on("finish", () => { if (res.statusCode === 200) unlock(profile[1]); });
+  if (ios) {
+    const route = req.url.split("?")[0].replace(/(sessions\/kill\/)[^/]+/, "$1***");
+    if (req.headers["user-agent"] !== iosUserAgent) {
+      iosUserAgent = req.headers["user-agent"];
+      note(`iOS user-agent: ${iosUserAgent}`);
+    }
+    res.on("finish", () => note(`iOS ${req.method} ${route} -> ${res.statusCode}`));
+    return;
   }
   if (!ps4s.has(from)) return;
   const route = req.url.split("?")[0].replace(/(sessions\/kill\/)[^/]+/, "$1***");
@@ -346,9 +372,6 @@ server.prependListener("request", (req, res) => {
     note(`PS4 user-agent: ${userAgent}`);
   }
   res.on("finish", () => note(`PS4 ${req.method} ${route} -> ${res.statusCode}`));
-  // When the Battle Royale profile loads: an account in unlock_all gets everything.
-  const profile = req.method === "POST" && /\/profile\/([0-9a-f]{32})\/client\/QueryProfile\?(?:.*&)?profileId=athena(?:&|$)/i.exec(req.url);
-  if (profile) res.on("finish", () => { if (res.statusCode === 200) unlock(profile[1]); });
 });
 
 // The backend's own admin API (it only answers this PC).

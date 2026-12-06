@@ -1,0 +1,15 @@
+--- !tapi-tbd
+tbd-version:     4
+targets:         [ arm64-ios ]
+install-name:    '/usr/lib/libSystem.B.dylib'
+current-version: 1311.0.0
+exports:
+  - targets:         [ arm64-ios ]
+    symbols:         [ _fopen, _fclose, _fread, _fwrite, _fprintf, _fputs, _fputc, _fflush,
+                       _snprintf, _vsnprintf, _strlen, _strcmp, _strncmp, _strcspn, _strstr,
+                       _strpbrk, _strtoul, _memcpy, _memset, _memmove, _getenv,
+                       _pthread_mutex_lock, _pthread_mutex_unlock,
+                       _getaddrinfo, _freeaddrinfo, _inet_pton,
+                       __dyld_image_count, __dyld_get_image_header, __dyld_get_image_vmaddr_slide,
+                       ___stack_chk_fail, ___stack_chk_guard, _bzero ]
+...

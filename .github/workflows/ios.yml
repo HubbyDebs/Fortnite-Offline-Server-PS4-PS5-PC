@@ -1,0 +1,29 @@
+name: iOS Redirector (fnredir.dylib)
+
+on:
+  push:
+    branches: [main]
+    paths: ["ios/fnredir/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build fnredir.dylib (arm64 iOS)
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=11.0 \
+            -isysroot "$SDK" -O2 -fPIC -dynamiclib \
+            -install_name "@executable_path/Frameworks/fnredir.dylib" \
+            -framework Foundation -lobjc \
+            ios/fnredir/fnredir.c -o ios/fnredir.dylib
+          otool -L ios/fnredir.dylib
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fnredir-ios-dylib
+          path: ios/fnredir.dylib
